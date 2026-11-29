@@ -1,0 +1,57 @@
+MEDIGUARD – Complete Exhibition Speech
+
+1. INTRODUCTION
+
+Good morning, respected judges!
+
+Have you ever looked at a doctor's prescription and wondered, "What on earth is written here?"
+
+Well, we have a solution!
+
+I'm Aryan, and today I'm presenting MEDIGUARD, an AI-powered prescription analysis and medicine verification platform.
+
+2. THE PROBLEM
+
+Imagine you visit a doctor, and he gives you a prescription. But when you look at it, you cannot even understand what medicines are written on it!
+
+Now you take that prescription to a medical store. Even the person at the counter might find it difficult to read. Sometimes, they may guess the medicine based on a few letters or their experience.
+
+But what if their guess is wrong?
+
+Who's going to take the risk? YOU!
+
+And that's not all. We keep hearing news about fake medicines being found in the market. And the scary part is, many people may buy them without even knowing whether they are original or fake.
+
+So, the problem is not just understanding a doctor's handwriting. It's also about making sure we buy the correct and genuine medicines.
+
+3. OUR SOLUTION
+
+So we thought, why not solve both these problems with one smart platform?
+
+That's MEDIGUARD!
+
+You simply upload a photo of your prescription, and our AI uses OCR, image processing models and many more technologies to identify the medicines written on the prescription.
+
+But that's not all!
+
+We also have a feature where you can upload pictures of the medicines you've purchased.
+
+Our AI checks two things.
+
+First, whether the medicine you bought actually matches the medicine written on your prescription.
+
+And second, it also checks the available product information, like QR codes, manufacturer details and other information on the packaging, to help identify potentially fake medicines.
+
+This is done using QR code recognition and AI to analyse details like batch numbers, expiry dates and manufacturer information.
+
+So, MEDIGUARD brings all these features together in one place to help people make safer and smarter choices about their medicines!
+
+4. CONCLUSION
+
+Our aim is to make complicated medical information simple and easy to understand.
+
+Because we believe technology can turn big challenges into smart solutions.
+
+We are MEDIGUARD!
+
+Thank you!
