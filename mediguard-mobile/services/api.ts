@@ -3,24 +3,31 @@ import Constants from 'expo-constants';
 import { File } from 'expo-file-system';
 import { PrescriptionAnalysisResult, VerificationComparisonResult } from '../constants/types';
 
+export const PRODUCTION_API_URL = (
+  process.env.EXPO_PUBLIC_API_URL || 'https://mediguard-backend-v8k8.onrender.com'
+).replace(/\/+$/, '');
+
+export const PRIVACY_POLICY_URL = `${PRODUCTION_API_URL}/privacy`;
+export const TERMS_URL = `${PRODUCTION_API_URL}/terms`;
+
+const isDevMode = typeof __DEV__ !== 'undefined' && __DEV__;
+
 /**
- * Dynamically resolves list of candidate backend URLs in order of priority:
- * 1. Metro Host IP (auto-detected when running on device or emulator)
- * 2. 10.0.2.2 (standard Android emulator loopback alias to host machine)
- * 3. localhost (works with adb reverse tcp:8000 tcp:8000 or on web/iOS)
- * 4. Known Wi-Fi LAN IP fallback
+ * Resolves candidate backend URLs.
+ * In production builds, strictly uses the HTTPS production endpoint.
+ * In development builds, falls back to local dev servers after the configured URL.
  */
 function getCandidateBaseUrls(): string[] {
   const list: string[] = [];
 
-  // 0. Primary Cloud Production URL (Render backend)
-  const cloudUrl = process.env.EXPO_PUBLIC_API_URL || 'https://mediguard-backend-v8k8.onrender.com';
-  if (cloudUrl) {
-    list.push(cloudUrl.replace(/\/+$/, ''));
+  if (PRODUCTION_API_URL) {
+    list.push(PRODUCTION_API_URL);
   }
 
-  // 1. In Android Emulator, localhost is instant with `adb reverse tcp:8000 tcp:8000`
-  // 10.0.2.2 is the official emulator-to-host loopback alias
+  if (!isDevMode) {
+    return Array.from(new Set(list));
+  }
+
   if (Platform.OS === 'android') {
     list.push('http://localhost:8000');
     list.push('http://10.0.2.2:8000');
@@ -28,7 +35,6 @@ function getCandidateBaseUrls(): string[] {
     list.push('http://localhost:8000');
   }
 
-  // 2. Metro host IP (when running on physical devices on the same Wi-Fi)
   const hostUri = Constants.expoConfig?.hostUri || (Constants as any)?.manifest?.debuggerHost;
   if (hostUri) {
     const ip = hostUri.split(':')[0];
@@ -37,13 +43,6 @@ function getCandidateBaseUrls(): string[] {
     }
   }
 
-  // 3. Known LAN IP fallbacks
-  if (Platform.OS === 'android') {
-    list.push('http://10.98.250.173:8000');
-    list.push('http://10.173.216.173:8000');
-  }
-
-  // Deduplicate preserving priority order
   return Array.from(new Set(list));
 }
 
@@ -52,78 +51,136 @@ let activeBaseUrl: string | null = null;
 export function getApiBaseUrl(): string {
   if (activeBaseUrl) return activeBaseUrl;
   const candidates = getCandidateBaseUrls();
-  return candidates[0] || 'http://localhost:8000';
+  return candidates[0] || PRODUCTION_API_URL;
 }
 
 export const API_BASE_URL = getApiBaseUrl();
 
+export async function checkBackendHealth(timeoutMs: number = 15000): Promise<{
+  ok: boolean;
+  geminiConfigured?: boolean;
+  model?: string;
+}> {
+  const base = getApiBaseUrl();
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${base}/health`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+    if (!res.ok) return { ok: false };
+    const data = await res.json();
+    return {
+      ok: data?.status === 'healthy',
+      geminiConfigured: Boolean(data?.gemini_configured),
+      model: data?.model,
+    };
+  } catch {
+    clearTimeout(timeoutId);
+    return { ok: false };
+  }
+}
+
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    clearTimeout(timeoutId);
+    return res;
+  } catch (err) {
+    clearTimeout(timeoutId);
+    throw err;
+  }
+}
+
 async function postJsonWithFallback(
   endpointPath: string,
   bodyObj: any,
-  timeoutMs: number = 35000
+  timeoutMs: number = 60000
 ): Promise<Response> {
   const candidates = getCandidateBaseUrls();
-  if (activeBaseUrl) {
+  if (activeBaseUrl && candidates.includes(activeBaseUrl)) {
     candidates.sort((a) => (a === activeBaseUrl ? -1 : 1));
   }
 
-  let lastError: any = null;
   for (const base of candidates) {
     const url = `${base}${endpointPath}`;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    const reqInit: RequestInit = {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(bodyObj),
+    };
 
     try {
-      console.log(`[MediGuard] Attempting POST -> ${url}`);
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(bodyObj),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
+      if (isDevMode) console.log(`[MediGuard] POST -> ${url}`);
+      let res = await fetchWithTimeout(url, reqInit, timeoutMs);
 
-      // If we got any HTTP response (even 4xx/5xx), the server is reachable
+      // Retry once if cloud instance was waking up (502/503/504)
+      if (res.status === 502 || res.status === 503 || res.status === 504) {
+        await new Promise((r) => setTimeout(r, 2000));
+        res = await fetchWithTimeout(url, reqInit, timeoutMs);
+      }
+
       activeBaseUrl = base;
-      console.log(`[MediGuard] Connected to backend at: ${base}`);
       return res;
     } catch (err: any) {
-      clearTimeout(timeoutId);
-      console.warn(`[MediGuard] Network connection failed for ${url}:`, err?.message || err);
-      lastError = err;
+      if (isDevMode) {
+        console.warn(`[MediGuard] Request failed for ${url}:`, err?.message || err);
+      }
 
-      // If unexpected end of stream occurs (e.g. uvicorn reloaded or socket dropped), retry once
-      if (err?.message?.includes('unexpected end of stream')) {
+      // Retry once on transient network drop / cold-start socket reset
+      if (
+        err?.name !== 'AbortError' &&
+        (err?.message?.includes('unexpected end of stream') ||
+          err?.message?.includes('Network request failed'))
+      ) {
         try {
-          console.log(`[MediGuard] Retrying connection to ${url} after brief delay...`);
-          await new Promise((r) => setTimeout(r, 600));
-          const retryRes = await fetch(url, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Accept: 'application/json',
-            },
-            body: JSON.stringify(bodyObj),
-          });
+          await new Promise((r) => setTimeout(r, 1200));
+          const retryRes = await fetchWithTimeout(url, reqInit, timeoutMs);
           activeBaseUrl = base;
           return retryRes;
-        } catch (retryErr) {
-          console.warn(`[MediGuard] Retry also failed for ${url}:`, retryErr);
+        } catch {
+          // fall through to next candidate or error
         }
       }
     }
   }
 
   throw new Error(
-    `Cannot connect to MediGuard backend. Tried: ${candidates.join(', ')}.\nEnsure the FastAPI backend is running (python -m uvicorn app.main:app --host 0.0.0.0 --port 8000).`
+    'Unable to reach MediGuard servers right now. Please check your internet connection and try again.'
   );
 }
 
+async function parseErrorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const raw = await response.text();
+    if (!raw) return fallback;
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed?.detail === 'string' && parsed.detail.trim()) {
+        return parsed.detail;
+      }
+    } catch {
+      // plain text fallback
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 async function fallbackUriToBase64(uri: string): Promise<string> {
-  console.log('[MediGuard] Converting URI to Base64 via fallback reader...', uri.substring(0, 50));
   try {
     const res = await fetch(uri);
     const blob = await res.blob();
@@ -137,20 +194,18 @@ async function fallbackUriToBase64(uri: string): Promise<string> {
           resolve(resultStr || '');
         }
       };
-      reader.onerror = (err) => {
-        console.error('[MediGuard] FileReader error:', err);
-        reject(err);
-      };
+      reader.onerror = (err) => reject(err);
       reader.readAsDataURL(blob);
     });
   } catch (err) {
-    console.error('[MediGuard] fallbackUriToBase64 exception:', err);
     throw err;
   }
 }
 
-export async function resolveImageBase64(uri: string, preloadedBase64?: string | null): Promise<string> {
-  // If preloaded Base64 string exists and is valid
+export async function resolveImageBase64(
+  uri: string,
+  preloadedBase64?: string | null
+): Promise<string> {
   if (preloadedBase64 && preloadedBase64.length > 50) {
     if (preloadedBase64.includes(',')) {
       return preloadedBase64.split(',')[1];
@@ -158,22 +213,19 @@ export async function resolveImageBase64(uri: string, preloadedBase64?: string |
     return preloadedBase64;
   }
 
-  // If URI itself is a data URI
   if (uri.startsWith('data:')) {
     return uri.split(',')[1];
   }
 
-  // Native local file reading via Expo FileSystem File
   if (uri.startsWith('file://') || uri.startsWith('content://') || uri.startsWith('/')) {
     try {
       const file = new File(uri);
       const b64 = await file.base64();
       if (b64 && b64.length > 50) {
-        console.log(`[MediGuard] Successfully read ${b64.length} base64 chars via Expo FileSystem`);
         return b64;
       }
-    } catch (fsErr) {
-      console.warn('[MediGuard] Expo FileSystem base64() reading failed, falling back:', fsErr);
+    } catch {
+      // fall through to fetch/FileReader
     }
   }
 
@@ -184,14 +236,12 @@ export async function analyzePrescriptionImage(
   imageUri: string,
   preloadedBase64?: string | null
 ): Promise<PrescriptionAnalysisResult> {
-  const startTime = Date.now();
-  console.log(`[MediGuard] ========================================`);
-  console.log(`[MediGuard] ⏱️  Prescription Analysis starting...`);
-
   const base64 = await resolveImageBase64(imageUri, preloadedBase64);
 
   if (!base64 || base64.length < 50) {
-    throw new Error('Image data could not be read from device. Please select or capture the prescription photo again.');
+    throw new Error(
+      'Image data could not be read from device. Please select or capture the prescription photo again.'
+    );
   }
 
   const response = await postJsonWithFallback('/api/v1/prescriptions/analyze-base64', {
@@ -200,28 +250,20 @@ export async function analyzePrescriptionImage(
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
-    console.error(`[MediGuard] Backend Returned Error (${response.status}):`, errorText);
-    throw new Error(`Analysis failed (${response.status}): ${errorText}`);
+    const detail = await parseErrorMessage(
+      response,
+      'Could not analyze the prescription image. Please try again with a clearer photo.'
+    );
+    throw new Error(detail);
   }
 
-  const data = await response.json();
-  const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(2);
-  console.log(`[MediGuard] ========================================`);
-  console.log(`[MediGuard Timer] ⏱️  Prescription Analysis Completed in: ${elapsedSec}s`);
-  console.log(`[MediGuard] ========================================`);
-  return data;
+  return await response.json();
 }
 
 export async function verifyPrescriptionAndMedicines(
   prescription: { uri: string; base64?: string | null },
   medicines: Array<{ uri: string; base64?: string | null }>
 ): Promise<VerificationComparisonResult> {
-  const startTime = Date.now();
-  console.log(`[MediGuard] ========================================`);
-  console.log(`[MediGuard] ⏱️  Dual Verification (Rx vs Meds) starting...`);
-  console.log(`[MediGuard] Number of medicine photos: ${medicines.length}`);
-
   const rxBase64 = await resolveImageBase64(prescription.uri, prescription.base64);
 
   const medicinePayloads = await Promise.all(
@@ -240,17 +282,14 @@ export async function verifyPrescriptionAndMedicines(
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
-    console.error(`[MediGuard] Dual Verify Backend Error (${response.status}):`, errorText);
-    throw new Error(`Verification failed (${response.status}): ${errorText}`);
+    const detail = await parseErrorMessage(
+      response,
+      'Could not complete verification. Please ensure all photos are clear and try again.'
+    );
+    throw new Error(detail);
   }
 
-  const data = await response.json();
-  const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(2);
-  console.log(`[MediGuard] ========================================`);
-  console.log(`[MediGuard Timer] ⏱️  Dual Verification Completed in: ${elapsedSec}s (Status: ${data.status})`);
-  console.log(`[MediGuard] ========================================`);
-  return data;
+  return await response.json();
 }
 
 export async function sendDoctorChatMessage(
@@ -258,10 +297,6 @@ export async function sendDoctorChatMessage(
   history: Array<{ role: string; content: string }> = [],
   attachedPrescription?: any
 ): Promise<string> {
-  const startTime = Date.now();
-  console.log(`[MediGuard] ========================================`);
-  console.log(`[MediGuard] ⏱️  Sending chat message to Dr. MediGuard... (${message.substring(0, 40)}...)`);
-
   const response = await postJsonWithFallback('/api/v1/chat/message', {
     message,
     history,
@@ -269,15 +304,13 @@ export async function sendDoctorChatMessage(
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
-    console.error(`[MediGuard] Chat API Error (${response.status}):`, errorText);
-    throw new Error(`Chat error (${response.status}): ${errorText}`);
+    const detail = await parseErrorMessage(
+      response,
+      'MediGuard AI assistant is temporarily busy. Please try again in a moment.'
+    );
+    throw new Error(detail);
   }
 
   const data = await response.json();
-  const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(2);
-  console.log(`[MediGuard] ========================================`);
-  console.log(`[MediGuard Timer] ⏱️  Dr. MediGuard Replied in: ${elapsedSec}s`);
-  console.log(`[MediGuard] ========================================`);
   return data.reply;
 }

@@ -253,6 +253,12 @@ export const useOrdersStore = create<OrdersStoreState>((set, get) => ({
     try {
       set({ orders: [] });
       await AsyncStorage.removeItem(STORAGE_KEY);
+      if (Paths && Paths.document) {
+        const ordersDir = new Directory(Paths.document, 'orders_images');
+        if (ordersDir.exists) {
+          ordersDir.delete();
+        }
+      }
     } catch (err) {
       console.error('[OrdersStore] Error clearing orders:', err);
     }

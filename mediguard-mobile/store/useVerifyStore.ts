@@ -30,6 +30,12 @@ interface VerifyStoreState {
   error: string | null;
   setError: (err: string | null) => void;
 
+  loadVerificationFromOrder: (
+    result: VerificationComparisonResult,
+    prescriptionUri?: string | null,
+    medicineUris?: string[]
+  ) => void;
+
   reset: () => void;
 }
 
@@ -60,6 +66,21 @@ export const useVerifyStore = create<VerifyStoreState>((set) => ({
 
   error: null,
   setError: (err) => set({ error: err }),
+
+  loadVerificationFromOrder: (result, prescriptionUri = null, medicineUris = []) =>
+    set({
+      verificationResult: result,
+      prescriptionImage: prescriptionUri
+        ? { id: 'loaded_rx', uri: prescriptionUri, name: 'Prescription' }
+        : null,
+      medicineImages: (medicineUris || []).map((uri, idx) => ({
+        id: `loaded_med_${idx}`,
+        uri,
+        name: `Medicine #${idx + 1}`,
+      })),
+      isVerifying: false,
+      error: null,
+    }),
 
   reset: () =>
     set({

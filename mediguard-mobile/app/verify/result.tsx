@@ -354,6 +354,14 @@ export default function VerificationResultScreen() {
           </View>
         ) : null}
 
+        {/* Informational Medical Disclaimer */}
+        <View style={styles.guidanceBox}>
+          <Text style={styles.guidanceTitle}>Informational AI Notice</Text>
+          <Text style={styles.guidanceText}>
+            This verification audit is AI-assisted and does not replace professional medical advice. Always confirm medicine names, strengths, and expiry dates with your pharmacist or doctor before taking any medication.
+          </Text>
+        </View>
+
         {/* Action button */}
         <TouchableOpacity
           style={styles.bottomActionButton}

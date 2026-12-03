@@ -62,7 +62,7 @@ async def analyze_prescription(file: UploadFile = File(...)):
     except Exception as e:
         print(f"[BACKEND ERROR] /analyze failure: {str(e)}")
         print("=" * 50 + "\n")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Unable to analyze prescription image right now. Please try again with a clearer photo.")
 
 @router.post("/analyze-base64", response_model=PrescriptionAnalysisResponse)
 async def analyze_prescription_base64(payload: ImageBase64Request):
@@ -93,7 +93,7 @@ async def analyze_prescription_base64(payload: ImageBase64Request):
         elapsed_sec = time.perf_counter() - start_t
         print(f"[BACKEND ERROR] /analyze-base64 failure after {elapsed_sec:.2f}s: {str(e)}")
         print("=" * 55 + "\n")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Unable to analyze prescription image right now. Please try again with a clearer photo.")
 
 @router.post("/verify-base64", response_model=VerificationResponse)
 async def verify_prescription_and_medicines(payload: VerifyPrescriptionRequest):
@@ -115,6 +115,8 @@ async def verify_prescription_and_medicines(payload: VerifyPrescriptionRequest):
 
         if not payload.medicine_images or len(payload.medicine_images) == 0:
             raise HTTPException(status_code=400, detail="At least one medicine image is required.")
+        if len(payload.medicine_images) > 6:
+            raise HTTPException(status_code=400, detail="Maximum 6 medicine images are allowed per verification.")
 
         # Decode prescription image
         rx_bytes, _ = decode_base64_payload(payload.prescription_image.image_base64)
@@ -149,4 +151,4 @@ async def verify_prescription_and_medicines(payload: VerifyPrescriptionRequest):
         elapsed_sec = time.perf_counter() - start_t
         print(f"[BACKEND ERROR] /verify-base64 failure after {elapsed_sec:.2f}s: {str(e)}")
         print("=" * 55 + "\n")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Unable to verify medicines right now. Please ensure all photos are clear and try again.")

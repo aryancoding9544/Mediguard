@@ -364,6 +364,17 @@ export default function ScanResultScreen() {
             </View>
           </View>
         )}
+
+        {/* Informational Medical Disclaimer */}
+        <View style={[styles.warningBox, { marginHorizontal: 22, marginBottom: 18 }]}>
+          <View style={styles.warningHeader}>
+            <Feather name="info" size={16} color={Colors.warningAmber} />
+            <Text style={styles.warningTitle}>Informational AI Notice</Text>
+          </View>
+          <Text style={styles.warningText}>
+            Prescription transcription is AI-assisted and for informational use only. Always verify medicine names, strengths, and dosages with a licensed pharmacist or prescribing physician.
+          </Text>
+        </View>
       </ScrollView>
 
       {/* Sticky Bottom Actions */}

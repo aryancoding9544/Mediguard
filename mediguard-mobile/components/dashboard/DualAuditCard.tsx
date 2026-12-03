@@ -10,10 +10,14 @@ import { useRouter } from 'expo-router';
 import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants/Colors';
 import { useOrdersStore } from '../../store/useOrdersStore';
+import { useScanStore } from '../../store/useScanStore';
+import { useVerifyStore } from '../../store/useVerifyStore';
 
 export const DualAuditCard: React.FC = () => {
   const router = useRouter();
   const { orders } = useOrdersStore();
+  const { loadAnalysisFromOrder } = useScanStore();
+  const { loadVerificationFromOrder } = useVerifyStore();
 
   const recentOrder = orders && orders.length > 0 ? orders[0] : null;
 
@@ -103,10 +107,18 @@ export const DualAuditCard: React.FC = () => {
             style={styles.recentOrderCard}
             activeOpacity={0.85}
             onPress={() => {
-              if (recentOrder.type === 'verification') {
+              if (recentOrder.type === 'verification' && recentOrder.verificationResult) {
+                loadVerificationFromOrder(
+                  recentOrder.verificationResult,
+                  recentOrder.imageUri,
+                  recentOrder.medicineImageUris
+                );
                 router.push('/verify/result');
-              } else {
+              } else if (recentOrder.analysisResult) {
+                loadAnalysisFromOrder(recentOrder.analysisResult, recentOrder.imageUri);
                 router.push('/scan/result');
+              } else {
+                router.push('/(tabs)/orders');
               }
             }}
           >

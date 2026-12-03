@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Linking, Alert } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors } from '../../constants/Colors';
@@ -9,21 +9,37 @@ interface QuickAction {
   mIcon?: keyof typeof MaterialCommunityIcons.glyphMap;
   label: string;
   route?: string;
+  externalUrl?: string;
 }
 
 const ACTIONS: QuickAction[] = [
   { icon: 'camera', label: 'Scan Rx', route: '/scan' },
   { mIcon: 'shield-check', label: 'Verify Rx vs Meds', route: '/verify' },
   { icon: 'clock', label: 'History', route: '/(tabs)/orders' },
-  { icon: 'map-pin', label: 'Pharmacy' },
+  {
+    icon: 'map-pin',
+    label: 'Pharmacy',
+    externalUrl: 'https://www.google.com/maps/search/?api=1&query=pharmacy+near+me',
+  },
 ];
 
 export const QuickActionGrid: React.FC = () => {
   const router = useRouter();
 
-  const handlePress = (action: QuickAction) => {
+  const handlePress = async (action: QuickAction) => {
     if (action.route) {
       router.push(action.route as any);
+      return;
+    }
+    if (action.externalUrl) {
+      try {
+        await Linking.openURL(action.externalUrl);
+      } catch {
+        Alert.alert(
+          'Maps Unavailable',
+          'Could not open a maps application to search for nearby pharmacies.'
+        );
+      }
     }
   };
 

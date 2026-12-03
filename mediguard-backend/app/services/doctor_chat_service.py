@@ -37,12 +37,15 @@ YOUR CORE CLINICAL PRINCIPLES:
    - Get straight to the key facts: what the medicine does, how/when to take it, main side effects, and adherence.
 """
 
-CANDIDATE_MODELS = [
-    "gemini-3.5-flash-lite",
-    "gemini-3.5-flash",
-    "gemini-3.8-flash",
-    "gemini-3.1-flash-lite",
-]
+CANDIDATE_MODELS = list(dict.fromkeys([
+    m for m in [
+        settings.GEMINI_MODEL,
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3.8-flash",
+        "gemini-3.1-flash-lite",
+    ] if m
+]))
 
 class DoctorChatService:
     def __init__(self):
@@ -63,7 +66,7 @@ class DoctorChatService:
             if api_key:
                 self.client = genai.Client(api_key=api_key)
             else:
-                raise RuntimeError("Gemini API key is not configured in mediguard-backend/.env")
+                raise RuntimeError("AI consultation service is temporarily unavailable.")
 
         # Build clinical system prompt with attached record if present
         effective_system_prompt = DOCTOR_SYSTEM_PROMPT

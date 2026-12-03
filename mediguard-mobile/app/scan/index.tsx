@@ -197,14 +197,17 @@ export default function ScanScreen() {
       const msg = err?.message || 'Failed to analyze prescription';
       setError(msg);
       Alert.alert(
-        'Analysis Notice',
-        `Backend connection error: ${msg}\n\nEnsure FastAPI backend is running.`,
+        'Analysis Could Not Complete',
+        `${msg}\n\nPlease check your internet connection or try capturing a clearer photo.`,
         [{ text: 'OK' }]
       );
     }
   };
 
   const handleBeforeScan = () => {
+    if (isAnalyzing) {
+      return false;
+    }
     if (!capturedImageUri) {
       pickImage();
       return false;

@@ -14,6 +14,7 @@ import {
   Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLocalSearchParams } from 'expo-router';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Colors } from '../../constants/Colors';
 import { sendDoctorChatMessage } from '../../services/api';
@@ -179,6 +180,7 @@ function FormattedMessage({ content, isDoctor }: { content: string; isDoctor: bo
 }
 
 export default function ChatScreen() {
+  const { prompt } = useLocalSearchParams<{ prompt?: string }>();
   const { orders, selectedOrderForChat, setSelectedOrderForChat } = useOrdersStore();
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
   const [inputText, setInputText] = useState('');
@@ -186,6 +188,12 @@ export default function ChatScreen() {
   const [selectedOrder, setSelectedOrder] = useState<LocalOrder | null>(null);
   const [isPickerVisible, setIsPickerVisible] = useState(false);
   const flatListRef = useRef<FlatList>(null);
+
+  useEffect(() => {
+    if (typeof prompt === 'string' && prompt.trim()) {
+      setInputText(prompt.trim());
+    }
+  }, [prompt]);
 
   // Sync when an order was selected from History screen
   useEffect(() => {
@@ -280,7 +288,7 @@ export default function ChatScreen() {
       const errorMessage: Message = {
         id: `err_${Date.now()}`,
         sender: 'doctor',
-        text: `I apologize, but I could not connect to the clinical service: ${err?.message || 'Connection error'}.\n\nPlease ensure your backend server is running and try again.`,
+        text: `I apologize, but I could not connect right now: ${err?.message || 'Connection error'}.\n\nPlease check your internet connection and try again in a moment.`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, errorMessage]);
@@ -331,10 +339,10 @@ export default function ChatScreen() {
         >
           {isDoctor && (
             <View style={styles.doctorBadgeHeader}>
-              <Text style={styles.doctorName}>Dr. MediGuard</Text>
+              <Text style={styles.doctorName}>MediGuard AI</Text>
               <View style={styles.verifiedTag}>
-                <Ionicons name="checkmark-circle" size={12} color={Colors.tealDark} />
-                <Text style={styles.verifiedTagText}>AI Doctor</Text>
+                <Ionicons name="sparkles" size={12} color={Colors.tealDark} />
+                <Text style={styles.verifiedTagText}>AI Assistant</Text>
               </View>
             </View>
           )}
@@ -374,8 +382,8 @@ export default function ChatScreen() {
             <View style={styles.onlineDot} />
           </View>
           <View>
-            <Text style={styles.title}>Dr. MediGuard</Text>
-            <Text style={styles.statusSubtitle}>AI Clinical Physician • Online</Text>
+            <Text style={styles.title}>MediGuard AI</Text>
+            <Text style={styles.statusSubtitle}>Informational Assistant • Not a Doctor</Text>
           </View>
         </View>
 

@@ -142,12 +142,15 @@ Return strictly a valid JSON object matching this schema:
 }
 """
 
-CANDIDATE_MODELS = [
-    "gemini-3.5-flash-lite",
-    "gemini-3.5-flash",
-    "gemini-3.8-flash",
-    "gemini-3.1-flash-lite",
-]
+CANDIDATE_MODELS = list(dict.fromkeys([
+    m for m in [
+        settings.GEMINI_MODEL,
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3.8-flash",
+        "gemini-3.1-flash-lite",
+    ] if m
+]))
 
 def optimize_image_bytes(image_bytes: bytes, max_dimension: int = 1400) -> tuple[bytes, str]:
     try:
@@ -184,7 +187,7 @@ class VisionOCRService:
 
         if not self.client:
             raise RuntimeError(
-                "Gemini API key is not configured. Please set GEMINI_API_KEY in mediguard-backend/.env"
+                "AI Vision service is temporarily unavailable."
             )
 
         last_error = None
@@ -277,7 +280,7 @@ class VisionOCRService:
         """
         if not self.client:
             raise RuntimeError(
-                "Gemini API key is not configured. Please set GEMINI_API_KEY in mediguard-backend/.env"
+                "AI Vision service is temporarily unavailable."
             )
 
         # Optimize prescription image

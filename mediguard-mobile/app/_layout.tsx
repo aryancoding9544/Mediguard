@@ -11,11 +11,18 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { Caveat_400Regular, Caveat_700Bold } from '@expo-google-fonts/caveat';
 import { View, ActivityIndicator, StyleSheet, Platform } from 'react-native';
-import * as NavigationBar from 'expo-navigation-bar';
+import { NavigationBar } from 'expo-navigation-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import { Colors } from '../constants/Colors';
+import { useProfileStore } from '../store/useProfileStore';
+import { MedicalDisclaimerModal } from '../components/common/MedicalDisclaimerModal';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const { isHydrated, hasAcceptedDisclaimer, acceptDisclaimer } = useProfileStore();
+
+  const [fontsLoaded, fontError] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -26,23 +33,22 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    async function hideSystemNavBar() {
-      if (Platform.OS === 'android') {
-        try {
-          // Immersive mode: Hides Android back/home/recent buttons on app launch
-          await NavigationBar.setVisibilityAsync('hidden');
-          if ('setBehaviorAsync' in NavigationBar) {
-            await (NavigationBar as any).setBehaviorAsync('overlay-swipe');
-          }
-        } catch (error) {
-          // Fallback or ignore if not supported in certain web/emulator environments
-        }
+    if (Platform.OS === 'android') {
+      try {
+        NavigationBar.setStyle('dark');
+      } catch {
+        // Ignore on unsupported environments
       }
     }
-    hideSystemNavBar();
   }, []);
 
-  if (!fontsLoaded) {
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [fontsLoaded, fontError]);
+
+  if (!fontsLoaded && !fontError) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color={Colors.tealAccent} />
@@ -76,6 +82,12 @@ export default function RootLayout() {
           options={{ presentation: 'card', animation: 'slide_from_right' }}
         />
       </Stack>
+
+      <MedicalDisclaimerModal
+        visible={isHydrated && !hasAcceptedDisclaimer}
+        onAccept={acceptDisclaimer}
+        requireAcknowledgement
+      />
     </>
   );
 }

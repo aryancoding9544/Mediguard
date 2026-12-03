@@ -54,4 +54,4 @@ async def chat_with_doctor(payload: ChatRequest):
         elapsed_sec = time.perf_counter() - start_t
         print(f"[ChatAPI Error] Failed after {elapsed_sec:.2f}s: {e}")
         print("=" * 55 + "\n")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Clinical assistant is temporarily unavailable. Please try again in a moment.")
