@@ -19,7 +19,6 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "com.mediguard.app",
-      "versionCode": 1,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
       ]
