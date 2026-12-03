@@ -1,6 +1,6 @@
 # MediGuard — Google Play Production Launch Guide
 
-Everything in `mediguard-mobile` and `mediguard-backend` is now configured for a Google Play production release (`com.mediguard.app`).
+Everything in `mediguard-mobile` and `mediguard-backend` is now configured for a Google Play production release (`com.aryancoding77.mediguard`).
 
 ---
 
@@ -49,7 +49,7 @@ eas build --platform android --profile production
    - Default language: `English (United States)`
    - App or game: `App`
    - Free or paid: `Free`
-   - Package ID: `com.mediguard.app`
+   - Package ID: `com.aryancoding77.mediguard`
 
 2. **Upload Your First `.aab` (Manual or Automated)**:
    - **Important**: Google Play requires you to upload the **first** `.aab` release manually in **Testing → Internal testing → Create new release** before API uploads via `eas submit` will work.
